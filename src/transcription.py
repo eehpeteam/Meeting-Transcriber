@@ -152,6 +152,7 @@ class AzureTranscriber(BaseTranscriber):
                 logger.info(f"[Chunk {idx+1}] Azure transcription result: {result.reason}")
                 if result.reason == self.speechsdk.ResultReason.RecognizedSpeech:
                     text = result.text.strip()
+                    logger.info(f"[Chunk {idx+1}] Transcribed text: '{text}'")
                     if text:
                         nonempty += 1
                     texts.append(text)

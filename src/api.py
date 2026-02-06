@@ -1,3 +1,4 @@
+from src.pipeline import MeetingPipeline
 """Simple HTTP API wrapper around the meeting pipeline for local demos.
 
 Endpoints:
@@ -16,7 +17,7 @@ import requests
 import subprocess
 import shutil
 from pathlib import Path
-from fastapi import FastAPI, File, UploadFile, HTTPException, Request
+from fastapi import FastAPI, File, UploadFile, HTTPException, Request, Form
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -39,7 +40,14 @@ class ProcessRequest(dict):
 
 
 @app.post("/processRecording")
-async def process_recording(request: Request, recording_url: Optional[str] = None, meeting_title: Optional[str] = "Team Meeting", participants: Optional[str] = None, notify: Optional[bool] = True, file: UploadFile = File(None)):
+async def process_recording(
+    request: Request,
+    recording_url: Optional[str] = None,
+    meeting_title: Optional[str] = Form("Team Meeting"),
+    participants: Optional[str] = Form(None),
+    notify: Optional[bool] = Form(True),
+    file: UploadFile = File(None)
+):
     """Process a recording by URL or uploaded file.
 
     Parameters:
@@ -112,29 +120,17 @@ async def process_recording(request: Request, recording_url: Optional[str] = Non
         # If tempfile creation failed, fall back to original file
         wav_path = tmp_path
 
-    # Transcribe
+    # Use MeetingPipeline for full workflow
     try:
-        transcriber = get_transcriber()
-        transcription = transcriber.transcribe_file(wav_path)
+        pipeline = MeetingPipeline(meeting_title=meeting_title or "Team Meeting", participants=participants_list)
+        pipeline.audio_file = wav_path
+        pipeline.transcription = None
+        pipeline.notes_file = None
+        success = pipeline.run_full_pipeline()
+        notes_file = pipeline.notes_file
+        transcription = pipeline.transcription
     except Exception as e:
-        # Cleanup
-        try:
-            os.remove(tmp_path)
-        except Exception:
-            pass
-        raise HTTPException(status_code=500, detail=f"Transcription failed: {e}")
-
-    if not transcription:
-        raise HTTPException(status_code=500, detail="Transcription returned empty result")
-
-    # Format notes
-    try:
-        formatter = MeetingNoteFormatter(meeting_title=meeting_title or "Team Meeting", participants=participants_list)
-        formatter.add_key_points_from_transcription(transcription)
-        formatter.add_full_transcription(transcription)
-        notes_file = formatter.save()
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Failed to format notes: {e}")
+        raise HTTPException(status_code=500, detail=f"Pipeline failed: {e}")
 
     # Optionally email notes
     emailed = False
@@ -148,7 +144,6 @@ async def process_recording(request: Request, recording_url: Optional[str] = Non
                 message_body=None,
             )
         except Exception as e:
-            # Non-fatal for demo: include info in response
             emailed = False
 
     # Build notes URL for direct download via this API

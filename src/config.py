@@ -59,7 +59,7 @@ class Config:
     
     # Application Settings
     OUTPUT_DIRECTORY = os.getenv('OUTPUT_DIRECTORY', './meeting_notes')
-    LOG_LEVEL = os.getenv('LOG_LEVEL', 'INFO')
+    LOG_LEVEL = os.getenv('LOG_LEVEL', 'DEBUG')
     # Transcription provider selection: 'azure', 'whisper_local', 'openai', 'mock'
     TRANSCRIBER_PROVIDER = os.getenv('TRANSCRIBER_PROVIDER', 'azure')
 

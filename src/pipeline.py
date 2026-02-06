@@ -1,3 +1,5 @@
+from src.action_item_extractor import extract_action_items
+from src.redmine_integration import create_redmine_issues
 """Main pipeline orchestration module"""
 
 import logging
@@ -5,9 +7,9 @@ from src.audio_capture import AudioCapture
 from src.transcription import get_transcriber
 from src.note_formatter import MeetingNoteFormatter
 from src.email_sender import EmailSender
-from src.logger import setup_logger
+from src.logger import root_logger
 
-logger = setup_logger('teams_notes.pipeline')
+logger = root_logger
 
 
 class MeetingPipeline:
@@ -103,29 +105,38 @@ class MeetingPipeline:
         if not self.transcription:
             logger.error("No transcription available. Transcribe audio first.")
             return None
-        
+
         logger.info("Formatting meeting notes...")
-        
+        logger.debug(f"Meeting title: {self.meeting_title}")
+        logger.debug(f"Participants: {self.participants}")
+        logger.debug(f"Transcription present: {self.transcription is not None}")
+        logger.debug(f"Action items: {action_items}")
+
         formatter = MeetingNoteFormatter(
             meeting_title=self.meeting_title,
             participants=self.participants
         )
-        
+        logger.debug("MeetingNoteFormatter initialized.")
+
         formatter.add_key_points_from_transcription(self.transcription)
-        
+        logger.debug("Added key points from transcription.")
+
         if include_full_transcription:
             formatter.add_full_transcription(self.transcription)
-        
+            logger.debug("Added full transcription.")
+
         if action_items:
             formatter.add_action_items(action_items)
-        
+            logger.debug(f"Added action items: {action_items}")
+
         self.notes_file = formatter.save()
-        
+        logger.debug(f"Formatter.save() returned: {self.notes_file}")
+
         if self.notes_file:
             logger.info(f"Meeting notes saved: {self.notes_file}")
         else:
             logger.error("Failed to save meeting notes")
-        
+
         return self.notes_file
     
     def send_notes(self, custom_message=None):
@@ -179,9 +190,12 @@ class MeetingPipeline:
         logger.info("Starting Teams Meeting Notes Pipeline")
         logger.info("="*50)
         
-        # Step 1: Capture audio
-        if not self.capture_audio(duration_seconds):
-            return False
+        # Step 1: Capture audio or use uploaded file
+        if self.audio_file:
+            logger.info(f"Using uploaded audio file: {self.audio_file}")
+        else:
+            if not self.capture_audio(duration_seconds):
+                return False
         
         # Step 2: Transcribe
         if not self.transcribe_audio():
@@ -192,11 +206,26 @@ class MeetingPipeline:
             return False
         
         # Step 4: Send notes
-        if not self.send_notes(custom_message):
-            return False
+        logger.info("Email sending is temporarily disabled.")
+        # if not self.send_notes(custom_message):
+        #     return False
         
         logger.info("="*50)
         logger.info("Pipeline completed successfully!")
         logger.info("="*50)
-        
+
+        # Debug: Log transcript content
+        logger.info(f"Transcript content: {self.transcription}")
+
+        # Extract action items and create Redmine issues
+        participants = self.participants  # Use the initialized participants
+        action_items = extract_action_items(self.transcription, participants)
+        logger.info(f"Extracted action items: {action_items}")
+        logger.info("Proceeding to Redmine issue creation...")
+        if action_items:
+            logger.info("Creating Redmine issues for action items...")
+            create_redmine_issues(action_items)
+            logger.info("Redmine issue creation complete.")
+        else:
+            logger.info("No action items found. Skipping Redmine integration.")
         return True

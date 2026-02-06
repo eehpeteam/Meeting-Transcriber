@@ -20,6 +20,8 @@ def setup_logger(name, log_file=None, level=None):
     """
     if level is None:
         level = Config.LOG_LEVEL
+
+    print(f"[Logger Diagnostic] LOG_LEVEL from Config: {Config.LOG_LEVEL}")
     
     if log_file is None:
         log_file = Path(Config.OUTPUT_DIRECTORY) / "app.log"
@@ -31,13 +33,15 @@ def setup_logger(name, log_file=None, level=None):
     
     logger = logging.getLogger(name)
     logger.setLevel(getattr(logging, level))
-    
+
+    logger.info(f"[Logger Diagnostic] Logger '{name}' initialized with level: {level}")
+
     # Create formatters
     formatter = logging.Formatter(
         '%(asctime)s - %(name)s - %(levelname)s - %(message)s',
         datefmt='%Y-%m-%d %H:%M:%S'
     )
-    
+
     # File handler
     file_handler = logging.handlers.RotatingFileHandler(
         str(log_file),
@@ -45,13 +49,15 @@ def setup_logger(name, log_file=None, level=None):
         backupCount=5
     )
     file_handler.setFormatter(formatter)
+    file_handler.setLevel(getattr(logging, level))
     logger.addHandler(file_handler)
-    
+
     # Console handler
     console_handler = logging.StreamHandler()
     console_handler.setFormatter(formatter)
+    console_handler.setLevel(getattr(logging, level))
     logger.addHandler(console_handler)
-    
+
     return logger
 
 
